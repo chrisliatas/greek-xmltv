@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from pathlib import Path
-from typing import Iterable
+from typing import AsyncIterator, Iterable
 from urllib.parse import urljoin
 
 import scrapy
@@ -47,7 +47,7 @@ class DigeaSpider(scrapy.Spider):
         ),
     }
 
-    def start_requests(self) -> Iterable[scrapy.Request]:
+    async def start(self) -> AsyncIterator[scrapy.Request]:
         self._ensure_export_dir()
         # The new Digea site exposes JSON endpoints for regions, channels,
         # and programme events. Begin by retrieving the region metadata so we
