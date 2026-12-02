@@ -43,7 +43,7 @@ class ErtprogSpider(scrapy.Spider):
         ),
     }
 
-    def start_requests(self):
+    async def start(self):
         yield scrapy.Request(START_URL, callback=self.parse_channel_index)
 
     def parse_channel_index(self, response):

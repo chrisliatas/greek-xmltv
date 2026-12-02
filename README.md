@@ -9,7 +9,7 @@ Recent changes (December 31, 2025): The Digea EPG moved to new JSON endpoints (`
 
 ### Xmltv files with daily releases
 
-Daily releases are published containing updated xmltv files for each day, instead of the previous workflow with daily commits. Compressed (`.gz`) versions for the xmltv files are included in daily releases. The files for local development will be kept as they were, for the ones wishing to produce xmltv files on their own.
+Daily releases are published containing updated xmltv files for each day, instead of the previous workflow with daily commits. Compressed (`.gz`) versions for the xmltv files are included in daily releases. Before publishing, both XML files must be well-formed and contain at least one channel and programme. The files for local development will be kept as they were, for the ones wishing to produce xmltv files on their own.
 
 ![CD](https://github.com/chrisliatas/greek-xmltv/workflows/CD/badge.svg)
 [![GitHub release](https://img.shields.io/github/v/release/chrisliatas/greek-xmltv)](https://github.com/chrisliatas/greek-xmltv/releases/)

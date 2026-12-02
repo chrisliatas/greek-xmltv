@@ -71,13 +71,7 @@ jobs:
           name: generated-xmltv
           path: generated_xmltv
       - name: Validate generated xmltv files
-        run: |
-          for f in generated_xmltv/grxmltv_nat_el.xml generated_xmltv/xmltv_GREECE_el.xml; do
-            if [ ! -s "$f" ]; then
-              echo "Missing or empty asset: $f"
-              exit 1
-            fi
-          done
+        run: python3 scripts/validate_xmltv.py generated_xmltv
       - name: Create tag name
         run: |
           if [ -z ${{ github.event.inputs.version_name }} ]; then
