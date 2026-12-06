@@ -41,7 +41,7 @@ def test_spider_start_requests(tmp_path, monkeypatch):
 def test_release_gate_rejects_bad_assets(tmp_path, bad_xml, bad_asset):
     for name in ASSETS:
         if name != bad_asset or bad_xml is not None:
-            (tmp_path / name).write_text('<tv><channel/><programme/></tv>' if name != bad_asset else bad_xml)
+            (tmp_path / name).write_text('<tv><channel id="x"/><programme channel="x" start="20261204060000 +0200"/></tv>' if name != bad_asset else bad_xml)
     result = subprocess.run([sys.executable, str(ROOT / 'scripts/validate_xmltv.py'), str(tmp_path)], capture_output=True, text=True)
     assert result.returncode != 0
     assert bad_asset in result.stderr
@@ -49,6 +49,20 @@ def test_release_gate_rejects_bad_assets(tmp_path, bad_xml, bad_asset):
 
 def test_release_gate_accepts_valid_assets(tmp_path):
     for name in ASSETS:
-        (tmp_path / name).write_text('<tv><channel/><programme/></tv>')
+        (tmp_path / name).write_text('<tv><channel id="x"/><programme channel="x" start="20261204060000 +0200"/></tv>')
     result = subprocess.run([sys.executable, str(ROOT / 'scripts/validate_xmltv.py'), str(tmp_path)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize('bad', [
+    '<channel id="x"/><channel id="x"/><programme channel="x" start="20261204060000 +0200"/>',
+    '<channel id="x"/><programme channel="y" start="20261204060000 +0200"/>',
+    '<channel id="x"/><programme channel="x" start="20261204060000 +0200" stop="20261204060000 +0200"/>',
+    '<channel id="x"/><programme channel="x" start="bad"/>',
+])
+def test_release_gate_rejects_broken_references_and_times(tmp_path, bad):
+    valid = '<tv><channel id="x"/><programme channel="x" start="20261204060000 +0200"/></tv>'
+    (tmp_path / ASSETS[0]).write_text(f'<tv>{bad}</tv>')
+    (tmp_path / ASSETS[1]).write_text(valid)
+    result = subprocess.run([sys.executable, str(ROOT / 'scripts/validate_xmltv.py'), str(tmp_path)], capture_output=True, text=True)
+    assert result.returncode != 0

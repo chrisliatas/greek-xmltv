@@ -129,7 +129,7 @@ class DigeaSpider(scrapy.Spider):
             )
 
             loader = ItemLoader(item=XmltvItem())
-            loader.add_value('id', f'channel-{channel_id}')
+            loader.add_value('id', f'digea:{channel_id}')
             loader.add_value('region', self._get_region(channel, region_lookup))
             loader.add_value('name', channel.get('name', '').strip())
             loader.add_value('img_url', urljoin(BASE_URL, channel.get('img', '')))
@@ -162,19 +162,26 @@ class DigeaSpider(scrapy.Spider):
             # the Athens timezone so downstream processing receives consistent
             # data. If the API ever returns tz-aware timestamps, normalize
             # them to Athens instead of re-localizing.
-            start_dt_raw = datetime.fromisoformat(start_raw)
+            try:
+                start_dt_raw = datetime.fromisoformat(start_raw)
+            except (TypeError, ValueError):
+                self.logger.warning("Invalid Digea start: %r", start_raw)
+                continue
             if start_dt_raw.tzinfo is None:
                 start_dt = local_tz.localize(start_dt_raw)
             else:
                 start_dt = start_dt_raw.astimezone(local_tz)
 
-            end_dt = start_dt
+            end_dt = None
             if end_raw:
-                end_dt_raw = datetime.fromisoformat(end_raw)
-                if end_dt_raw.tzinfo is None:
-                    end_dt = local_tz.localize(end_dt_raw)
-                else:
-                    end_dt = end_dt_raw.astimezone(local_tz)
+                try:
+                    end_dt_raw = datetime.fromisoformat(end_raw)
+                    if end_dt_raw.tzinfo is None:
+                        end_dt = local_tz.localize(end_dt_raw)
+                    else:
+                        end_dt = end_dt_raw.astimezone(local_tz)
+                except (TypeError, ValueError):
+                    self.logger.warning("Invalid Digea end: %r", end_raw)
 
             programmes.append(
                 {
@@ -183,7 +190,7 @@ class DigeaSpider(scrapy.Spider):
                     "date": start_dt.strftime('%Y%m%d'),
                     "airDateTime": start_dt.strftime('%Y%m%d%H%M%S %z'),
                     "title": title,
-                    "end": end_dt.strftime('%Y%m%d%H%M%S %z'),
+                    "end": end_dt.strftime('%Y%m%d%H%M%S %z') if end_dt else None,
                 }
             )
 

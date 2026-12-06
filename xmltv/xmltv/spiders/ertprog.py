@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
 from datetime import datetime
-from itertools import count
 import re
 from urllib.parse import urljoin, urlparse
 
@@ -26,8 +25,6 @@ ERT_CHANNELS = [
 CHANNEL_PATH_RE = re.compile(r"^/tv/program/([^/]+)/?$")
 LOCAL_TZ = 'Europe/Athens'
 DEFAULT_PRG_DECR_EL = 'Δεν υπάρχουν πληροφορίες προγράμματος'
-# Counter to create channel id numbers similar to digea ones.
-chnl_cntr = count(start=10, step=10)
 
 
 class ErtprogSpider(scrapy.Spider):
@@ -84,7 +81,7 @@ class ErtprogSpider(scrapy.Spider):
         ).get()
         channel_name = response.xpath("//h1/text()").get()
         if channel_name:
-            channel_name = re.sub(r"^ΠΡΟΓΡΑΜΜΑ\\s*", "", channel_name.strip()).strip()
+            channel_name = re.sub(r"^ΠΡΟΓΡΑΜΜΑ\s*", "", channel_name.strip()).strip()
         if not channel_name:
             channel_name = response.xpath(
                 "//div[contains(@class,'broadcast')]//img[contains(@src,'logo')][1]/@alt"
@@ -103,7 +100,7 @@ class ErtprogSpider(scrapy.Spider):
             self.logger.warning("No programme entries parsed for %s.", response.url)
 
         loader = ItemLoader(item=XmltvItem(), response=response)
-        loader.add_value('id', f'channel-0{str(next(chnl_cntr))}')
+        loader.add_value('id', f'ert:{urlparse(response.url).path.rstrip("/").split("/")[-1]}')
         loader.add_value('region', 'National-public')
         loader.add_value('name', channel_name.strip())
         if channel_logo:
@@ -119,8 +116,14 @@ class ErtprogSpider(scrapy.Spider):
         if not start_raw:
             return None
 
-        start_dt = ErtprogSpider._parse_datetime(start_raw)
-        end_dt = ErtprogSpider._parse_datetime(end_raw) if end_raw else start_dt
+        try:
+            start_dt = ErtprogSpider._parse_datetime(start_raw)
+        except (TypeError, ValueError):
+            return None
+        try:
+            end_dt = ErtprogSpider._parse_datetime(end_raw) if end_raw else None
+        except (TypeError, ValueError):
+            end_dt = None
 
         title = article.xpath(
             ".//strong[contains(@class,'section-title')]/text()"
@@ -138,7 +141,7 @@ class ErtprogSpider(scrapy.Spider):
             "date": start_dt.strftime('%Y%m%d'),
             "airDateTime": start_dt.strftime('%Y%m%d%H%M%S %z'),
             "title": title or DEFAULT_PRG_DECR_EL,
-            "end": end_dt.strftime('%Y%m%d%H%M%S %z'),
+            "end": end_dt.strftime('%Y%m%d%H%M%S %z') if end_dt else None,
         }
 
     @staticmethod

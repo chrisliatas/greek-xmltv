@@ -51,3 +51,14 @@ This is an open-source project produced for personal/home use and not intended f
 [Plexguide]: https://support.plex.tv/articles/using-an-xmltv-guide/
 [digeagr]: https://www.digea.gr/el/tileoptikoi-stathmoi/ilektronikos-odigos-programmatos
 [ertgr]: https://www.ert.gr/tv/program/
+
+### Channel ID migration
+
+Channel IDs now use stable source identities (`digea-sd-<API ID>` and
+`ert-sd-<page slug>`; HD copies use `-hd-`). Earlier numeric IDs were
+assigned by input order and could refer to different stations across releases,
+so they cannot be safely migrated automatically. Refresh the guide and review
+or redo channel mappings in your client; update playlist `tvg-id` values where
+used. ERT Cosmos and ERT Cosmos Cyprus remain separate. If an ERT page slug
+changes, its ID changes and that channel must be remapped. Unknown programme
+ends are omitted rather than guessed; client handling of missing stops varies.

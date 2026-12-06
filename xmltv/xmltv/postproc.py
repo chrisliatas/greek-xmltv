@@ -9,9 +9,9 @@ import json
 import os
 from copy import deepcopy
 from datetime import datetime
-from itertools import count
 from pathlib import Path
 from typing import Tuple, Optional, Union, List
+from urllib.parse import quote
 
 import lxml.etree as et
 from pytz import timezone
@@ -159,50 +159,21 @@ class JsonToXmltv:
                         self.json_data = []
 
     def load_cache(self) -> None:
-        if self.__cachefile.is_file():
-            # if cache file exists load it
-            with self.__cachefile.open() as cf:
-                try:
-                    self.chnl_cache = json.load(cf)
-                except Exception as ex:
-                    print(f'Json read error while processing the cache file - {ex}')
-                    self.chnl_cache = {}
-            # validate loaded cache file, else invalidate and create new
-            if not self._newcache:
-                if len(self.json_data) <= len(self.chnl_cache):
-                    for stn in self.json_data:
-                        if stn["id"][0] in self.chnl_cache:
-                            continue
-                        else:
-                            self.invalidate_cache()
-                            break
-                else:
-                    self.invalidate_cache()
-        else:
-            # otherwise mark True to trigger the creation a new cache file
-            self._create_cachefile = True
-        if self._create_cachefile:
-            self.create_channel_cache()
-
-    def invalidate_cache(self) -> None:
+        """Derive public IDs from source identities, never from legacy caches."""
         self.chnl_cache = {}
-        if self.__cachefile.is_file():
-            self.__cachefile.unlink()
-        self._create_cachefile = True
-
-    def create_channel_cache(self) -> None:
-        # Create dictionary mapping for channel: number(id) and cache file
-        hd_cntr = count(start=len(self.json_data) + 1)
-        stationID_map = {
-            sid["id"][0]: {"id": str(k), "channel": str(int(sid["id"][0][8:])),
-                           "hashd": True if sid["name"][0] in HD_CHANNELS else False,
-                           "hdid": str(next(hd_cntr)) if sid["name"][0] in HD_CHANNELS else '00'}
-            for k, sid in enumerate(self.json_data, start=1)}
-        with self.__cachefile.open(mode='w', encoding='utf-8') as fh:
-            json.dump(stationID_map, fh, ensure_ascii=False, indent=4)
-        self._newcache = True
-        self._create_cachefile = False
-        self.load_cache()
+        for station in self.json_data:
+            source_id = station["id"][0]
+            source, separator, identifier = source_id.partition(":")
+            if not separator or source not in {"digea", "ert"} or not identifier:
+                raise ValueError(f"Invalid source identity: {source_id!r}")
+            if source_id in self.chnl_cache:
+                raise ValueError(f"Duplicate source identity: {source_id}")
+            encoded = quote(identifier, safe="-_")
+            self.chnl_cache[source_id] = {
+                "id": f"{source}-sd-{encoded}",
+                "hdid": f"{source}-hd-{encoded}",
+                "hashd": station["name"][0] in HD_CHANNELS,
+            }
 
     def generate_xmltv(self, pref_regions: Optional[Tuple[str, ...]] = None, write_file: bool = True) -> None:
         """
@@ -243,17 +214,21 @@ class JsonToXmltv:
                 attrib_lang = {"lang": LANG_GR}
                 # programme
                 start = datetime.strptime(prgm["airDateTime"], "%Y%m%d%H%M%S %z")
-                #   calculate duration
-                try:
-                    next_start = datetime.strptime(programmes[i + 1]["airDateTime"], "%Y%m%d%H%M%S %z")
-                except IndexError:
-                    next_start = start.replace(hour=6, minute=0)
-                duration = next_start - start  # duration is eg. datetime.timedelta(seconds=5400)
-                stop = start + duration
+                def parse_time(value):
+                    try:
+                        return datetime.strptime(value, "%Y%m%d%H%M%S %z") if value else None
+                    except (TypeError, ValueError):
+                        return None
+
+                stop = parse_time(prgm.get("end"))
+                if stop is None or stop <= start:
+                    stop = (parse_time(programmes[i + 1].get("airDateTime"))
+                            if i + 1 < len(programmes) else None)
                 programme_attrib = {
                     "start": start.astimezone(timezone(LOCAL_TZ)).strftime("%Y%m%d%H%M%S %z"),
-                    "stop": stop.astimezone(timezone(LOCAL_TZ)).strftime("%Y%m%d%H%M%S %z"),
                     "channel": self.chnl_cache[station["id"][0]]["id"]}
+                if stop is not None and stop > start:
+                    programme_attrib["stop"] = stop.astimezone(timezone(LOCAL_TZ)).strftime("%Y%m%d%H%M%S %z")
                 programme = et.SubElement(self.root, "programme", attrib=programme_attrib)
                 rating_value, title = _split_rating_and_title(prgm["title"])
                 # programme title
